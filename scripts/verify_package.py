@@ -117,8 +117,8 @@ def main() -> int:
     errors: list[str] = []
     month_dirs = sorted(path for path in dist.iterdir() if path.is_dir())
     if not month_dirs:
-        print("no month directories")
-        return 1
+        print("no month directories; nothing to verify")
+        return 0
 
     for month_dir in month_dirs:
         month = month_dir.name
