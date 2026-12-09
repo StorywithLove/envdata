@@ -16,6 +16,21 @@ resp = requests.get(url, timeout=10)
 files = resp.json()
 file_list = [f['name'] for f in files]
 ```
+
+## 历史数据 Release
+
+归档数据按自然月发布为 [Releases](https://github.com/StorywithLove/envdata/releases)，tag 为 `data-YYYY-MM`（如 `data-2026-11`）。每月资产：
+
+- `<SOURCE>-YYYY-MM.tar.gz`：该数据源当月的全部文件，包内路径保持 `Archive/<source>/...`，解压到仓库根目录即可与实时目录合并；
+- `manifest-YYYY-MM.json`：文件数、原始字节数与 tarball 的 SHA-256。
+
+数据边界：
+
+- **CNEMC**：2022-01 起按月归档。若个别月份或文件缺失，可参考 [HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC) 的采集脚本回补；原始数据来自 [CNEMC](https://air.cnemc.cn:18007/)。
+- **ZJEMC**：2026-04-28 起有数据，更早月份未采集。
+- **PVPower**：2022-01 起按月归档；该源同时提供接口和实时路径，需要时可回补历史，耗时较长。
+- **Himawari**：暂无归档数据。
+
 ## 项目背景
 
 **项目来源**  
@@ -29,6 +44,7 @@ file_list = [f['name'] for f in files]
 一个基于 **GitHub Actions Workflow** 的自动化更新流程，目前支持 / 规划支持：
 
 - 🌏 **CNEMC 实时环境监测数据更新**
+- 📦 **历史数据按自然月打包为 GitHub Release**（`data-YYYY-MM`）
 - 🛰️ **10 分钟级 Himawari 卫星短波辐射（SWR）数据**（规划中）
 
 为避免 GitHub Actions 原生 `cron` 定时存在的触发不稳定问题，本项目采用 **外部定时触发 Workflow 的方式**，提升长期运行的可靠性。
@@ -50,7 +66,6 @@ Settings → Secrets and variables → Actions → Secrets → New repository se
 
 ### 2. Personal Access Token（PAT）创建
 
-在 **个人 GitHub 账号** 中依次进入：
 在 **个人 GitHub 账号** 中依次进入：
 Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic)
 创建 Token 时请注意：
