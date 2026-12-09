@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Inventory monthly coverage of envdata-archive and envdata-sync.
+"""Inventory monthly coverage of Archive/ in this repository.
 
 Usage:
   python inventory_archive.py \
-    --archive-dir sources/envdata-archive \
-    --sync-dir sources/envdata-sync \
+    --sync-dir . \
     --out dist/inventory.csv
 """
 
