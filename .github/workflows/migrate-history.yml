@@ -1,0 +1,89 @@
+name: Migrate historical data to monthly releases
+
+on:
+  workflow_dispatch:
+    inputs:
+      months:
+        description: "Space-separated YYYY-MM list; empty = all months found in archive + current repo"
+        required: false
+        type: string
+      through:
+        description: "Only publish months <= YYYY-MM; use 2026-11 to skip the incomplete current month"
+        required: false
+        type: string
+      dry_run:
+        description: "Package only; do not create or update releases"
+        required: false
+        type: boolean
+        default: true
+      latest:
+        description: "Mark the newest processed month as latest"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: migrate-history
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - name: Checkout target repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Checkout envdata-archive as data source
+        uses: actions/checkout@v4
+        with:
+          repository: StorywithLove/envdata-archive
+          path: sources/envdata-archive
+          fetch-depth: 1
+
+      - name: Inventory coverage
+        run: |
+          python scripts/inventory_archive.py \
+            --archive-dir sources/envdata-archive \
+            --sync-dir . \
+            --out dist/inventory.csv
+
+      - name: Package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MONTHS: ${{ inputs.months }}
+          THROUGH: ${{ inputs.through }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          LATEST: ${{ inputs.latest }}
+        run: |
+          args=(
+            --archive-dir sources/envdata-archive
+            --sync-dir .
+            --repo "$GITHUB_REPOSITORY"
+            --out-dir dist
+            --months "$MONTHS"
+            --through "$THROUGH"
+          )
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          if [ "$LATEST" = "true" ]; then args+=(--latest); fi
+          python scripts/migrate_history.py "${args[@]}"
+
+      - name: Upload inventory
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: inventory
+          path: dist/inventory.csv
+
+      - name: Upload full package (dry run)
+        if: always() && inputs.dry_run
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-package
+          path: dist/
+          retention-days: 7
