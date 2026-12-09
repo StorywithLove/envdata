@@ -1,14 +1,14 @@
-name: Migrate historical data to monthly releases
+name: Publish monthly releases
 
 on:
   workflow_dispatch:
     inputs:
       months:
-        description: "Space-separated YYYY-MM list; empty = all months found in archive + current repo"
+        description: "Space-separated YYYY-MM list; empty = all months found in the repo"
         required: false
         type: string
       through:
-        description: "Only publish months <= YYYY-MM; use 2026-11 to skip the incomplete current month"
+        description: "Only publish months <= YYYY-MM; use it to skip the incomplete current month"
         required: false
         type: string
       dry_run:
@@ -21,35 +21,37 @@ on:
         required: false
         type: boolean
         default: false
+      prune:
+        description: "After a successful publish, delete Archive months outside the retention window"
+        required: false
+        type: boolean
+        default: false
+      keep_months:
+        description: "Retention window in months, current month included"
+        required: false
+        type: string
+        default: "2"
 
 permissions:
   contents: write
 
 concurrency:
-  group: migrate-history
+  group: publish-monthly
   cancel-in-progress: false
 
 jobs:
-  migrate:
+  publish:
     runs-on: ubuntu-latest
-    timeout-minutes: 360
+    timeout-minutes: 120
     steps:
       - name: Checkout target repo
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - name: Checkout envdata-archive as data source
-        uses: actions/checkout@v4
-        with:
-          repository: StorywithLove/envdata-archive
-          path: sources/envdata-archive
-          fetch-depth: 1
-
       - name: Inventory coverage
         run: |
           python scripts/inventory_archive.py \
-            --archive-dir sources/envdata-archive \
             --sync-dir . \
             --out dist/inventory.csv
 
@@ -62,19 +64,35 @@ jobs:
           LATEST: ${{ inputs.latest }}
         run: |
           args=(
-            --archive-dir sources/envdata-archive
             --sync-dir .
             --repo "$GITHUB_REPOSITORY"
             --out-dir dist
-            --months "$MONTHS"
             --through "$THROUGH"
           )
+          if [ -n "$MONTHS" ]; then args+=(--months "$MONTHS"); fi
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           if [ "$LATEST" = "true" ]; then args+=(--latest); fi
           python scripts/migrate_history.py "${args[@]}"
 
       - name: Verify package
         run: python scripts/verify_package.py dist
+
+      - name: Prune old months
+        if: inputs.prune && inputs.dry_run == false
+        run: |
+          python scripts/prune_archive.py \
+            --root . \
+            --keep-months "${{ inputs.keep_months }}" \
+            --apply
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add -A Archive
+          if git diff --cached --quiet; then
+            echo "Nothing to prune."
+            exit 0
+          fi
+          git commit -m "Prune Archive to last ${{ inputs.keep_months }} months"
+          git push origin HEAD:main
 
       - name: Upload inventory
         if: always()

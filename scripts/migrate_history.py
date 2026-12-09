@@ -117,7 +117,7 @@ def build_release_notes(month: str, manifest: dict) -> str:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--archive-dir", required=True)
+    parser.add_argument("--archive-dir", default="", help="Optional legacy archive checkout")
     parser.add_argument("--sync-dir", required=True)
     parser.add_argument("--out-dir", default="dist")
     parser.add_argument("--repo", default="StorywithLove/envdata")
@@ -127,12 +127,15 @@ def main() -> int:
     parser.add_argument("--latest", action="store_true", help="Mark the newest month as latest")
     args = parser.parse_args()
 
-    archive_root = Path(args.archive_dir)
+    archive_root = Path(args.archive_dir) if args.archive_dir else None
     sync_root = Path(args.sync_dir)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    archive_index = {source: index_source(archive_root, source) for source in SOURCES}
+    if archive_root:
+        archive_index = {source: index_source(archive_root, source) for source in SOURCES}
+    else:
+        archive_index = {source: {} for source in SOURCES}
     sync_index = {source: index_source(sync_root, source) for source in SOURCES}
 
     months = [item for item in re.split(r"[\s,]+", args.months.strip()) if item]
@@ -149,10 +152,9 @@ def main() -> int:
     if not months:
         raise SystemExit("No months left after --through filter.")
 
-    commits = {
-        "envdata-archive": git_head(archive_root),
-        "envdata": git_head(sync_root),
-    }
+    commits = {"envdata": git_head(sync_root)}
+    if archive_root:
+        commits["envdata-archive"] = git_head(archive_root)
 
     published_months: list[str] = []
     for month in months:
