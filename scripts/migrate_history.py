@@ -1,19 +1,15 @@
 #!/usr/bin/env python3
-"""Package monthly envdata archives and publish one GitHub release per month.
+"""Package monthly archives from this repository and publish one release per month.
 
-This script only reads the old repositories as data sources. It does not merge
-their git histories. Run it from a checkout that has:
-
-  sources/envdata-archive/Archive/<source>/...
-  sources/envdata-sync/Archive/<source>/...
+Run it from a checkout of StorywithLove/envdata; the data source is
+Archive/<source>/. Existing releases are skipped unless --clobber is passed.
 
 Example:
   python migrate_history.py \
-    --archive-dir sources/envdata-archive \
-    --sync-dir sources/envdata-sync \
+    --sync-dir . \
     --repo StorywithLove/envdata \
     --out-dir dist \
-    --months 2026-11 \
+    --through 2026-11 \
     --dry-run
 """
 
@@ -125,6 +121,7 @@ def main() -> int:
     parser.add_argument("--through", default="", help="Only process months <= YYYY-MM (e.g. 2026-11)")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--latest", action="store_true", help="Mark the newest month as latest")
+    parser.add_argument("--clobber", action="store_true", help="Re-upload assets for existing releases")
     args = parser.parse_args()
 
     archive_root = Path(args.archive_dir) if args.archive_dir else None
@@ -159,6 +156,11 @@ def main() -> int:
     published_months: list[str] = []
     for month in months:
         print(f"\n=== {month} ===")
+        tag = f"data-{month}"
+        exists = release_exists(args.repo, tag)
+        if exists and not args.clobber:
+            print(f"  {tag} exists, skip (use --clobber to re-upload)")
+            continue
         month_dir = out_dir / month
         month_dir.mkdir(parents=True, exist_ok=True)
         manifest: dict = {
@@ -209,9 +211,8 @@ def main() -> int:
         notes_path.write_text(build_release_notes(month, manifest), encoding="utf-8")
         assets.append(manifest_path)
 
-        tag = f"data-{month}"
         title = f"Data archive {month}"
-        if release_exists(args.repo, tag):
+        if exists:
             run_gh(["release", "upload", tag, *map(str, assets), "--repo", args.repo, "--clobber"], args.dry_run)
             run_gh(["release", "edit", tag, "--repo", args.repo, "--notes-file", str(notes_path)], args.dry_run)
         else:

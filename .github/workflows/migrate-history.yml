@@ -21,6 +21,11 @@ on:
         required: false
         type: boolean
         default: false
+      clobber:
+        description: "Re-upload assets for months whose release already exists"
+        required: false
+        type: boolean
+        default: false
       prune:
         description: "After a successful publish, delete Archive months outside the retention window"
         required: false
@@ -62,6 +67,7 @@ jobs:
           THROUGH: ${{ inputs.through }}
           DRY_RUN: ${{ inputs.dry_run }}
           LATEST: ${{ inputs.latest }}
+          CLOBBER: ${{ inputs.clobber }}
         run: |
           args=(
             --sync-dir .
@@ -72,6 +78,7 @@ jobs:
           if [ -n "$MONTHS" ]; then args+=(--months "$MONTHS"); fi
           if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
           if [ "$LATEST" = "true" ]; then args+=(--latest); fi
+          if [ "$CLOBBER" = "true" ]; then args+=(--clobber); fi
           python scripts/migrate_history.py "${args[@]}"
 
       - name: Verify package

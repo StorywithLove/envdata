@@ -19,7 +19,8 @@ CNEMC / ZJEMC 每个小时一个 CSV，文件名即数据时刻；PVPower 每天
 ```python
 import pandas as pd
 
-url = "https://raw.githubusercontent.com/StorywithLove/envdata/main/Archive/CNEMC/2026-11-30/2026-11-30T23.csv"
+# 把日期替换为 Archive/CNEMC 下实际存在的目录
+url = "https://raw.githubusercontent.com/StorywithLove/envdata/main/Archive/CNEMC/YYYY-MM-DD/YYYY-MM-DDTHH.csv"
 df = pd.read_csv(url)
 ```
 
@@ -49,7 +50,7 @@ tar -xzf CNEMC-2026-11.tar.gz   # 解压后为 Archive/CNEMC/...
 sha256sum CNEMC-2026-11.tar.gz   # 与 manifest-2026-11.json 中的 sha256 对比
 ```
 
-个别月份缺失时：CNEMC 可参考 [HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC) 的采集脚本回补；PVPower 可通过工作流的 `start_date` / `end_date` 参数回补，耗时较长。`Archive/` 默认只保留最近两个月（含当月），更早的数据以 Release 为准。
+个别月份缺失时：CNEMC 可参考 [HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC) 的采集脚本回补；PVPower 可通过工作流的 `start_date` / `end_date` 参数回补，耗时较长。每次月度发布后，`Archive/` 只保留最近两个月（含当月），更早的数据以 Release 为准。
 
 ## 运行方式
 
