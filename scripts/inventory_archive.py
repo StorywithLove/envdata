@@ -97,7 +97,9 @@ def main() -> int:
         gap_text = f"; gaps: {', '.join(missing)}" if missing else ""
         print(f"{source}: {len(months)} months ({span}){gap_text}")
 
-    with open(args.out, "w", newline="", encoding="utf-8") as handle:
+    out_path = Path(args.out)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with out_path.open("w", newline="", encoding="utf-8") as handle:
         writer = csv.writer(handle)
         writer.writerow(
             [

@@ -73,6 +73,9 @@ jobs:
           if [ "$LATEST" = "true" ]; then args+=(--latest); fi
           python scripts/migrate_history.py "${args[@]}"
 
+      - name: Verify package
+        run: python scripts/verify_package.py dist
+
       - name: Upload inventory
         if: always()
         uses: actions/upload-artifact@v4
