@@ -1,143 +1,93 @@
-# 实时数据爬取与存档
+# envdata · 环境数据采集与月度归档
 
-本项目用于 **自动化爬取并存档实时环境数据**，并通过 **GitHub Actions + 外部定时触发机制** 实现稳定、可持续的周期性更新，适用于对 **时效性与连续性要求较高** 的数据采集场景（[CNEMC](https://air.cnemc.cn:18007/)、[ZJEMC](https://aqi.zjemc.org.cn/#/)）。     
+自动采集 [CNEMC](https://air.cnemc.cn:18007/) 全国城市空气质量、[ZJEMC](https://aqi.zjemc.org.cn/#/) 浙江省控站点空气质量，以及杭州分布式光伏出力数据。GitHub Actions 定时更新，历史数据按自然月打包为 GitHub Release。
 
-（1）快速加载小时数据   
+## 数据内容
+
+| 数据源 | 内容 | 频率 | 仓库路径 |
+|---|---|---|---|
+| CNEMC | 全国城市 AQI 及 PM2.5、PM10、O3、NO2、SO2、CO 等分项 | 小时 | `Archive/CNEMC/YYYY-MM-DD/YYYY-MM-DDTHH.csv` |
+| ZJEMC | 浙江省控站点 AQI 及分项污染物 | 小时 | `Archive/ZJEMC/YYYY-MM-DD/YYYY-MM-DDTHH.csv` |
+| PVPower | 杭州两座分布式光伏站点出力 | 日 | `Archive/PVPower/YYYY-MM/HZ_YYYY-MM-DD.csv` |
+
+CNEMC / ZJEMC 每个小时一个 CSV，文件名即数据时刻；PVPower 每天一个 CSV，文件内按小时列出两座站点的出力。
+
+## 快速使用
+
+读取仓库内的当前数据：
+
 ```python
 import pandas as pd
-url = "https://raw.githubusercontent.com/StorywithLove/envdata/main/Archive/CNEMC/2026-04-28/2026-04-28T00.csv"
+
+url = "https://raw.githubusercontent.com/StorywithLove/envdata/main/Archive/CNEMC/2026-11-30/2026-11-30T23.csv"
 df = pd.read_csv(url)
 ```
-（2）打印当天数据详情
-```python
-import requests
-url = "https://api.github.com/repos/StorywithLove/envdata/contents/Archive/CNEMC/2026-04-28"
-resp = requests.get(url, timeout=10)
-files = resp.json()
-file_list = [f['name'] for f in files]
+
+下载某个月的历史归档：
+
+```bash
+gh release download data-2026-11 --repo StorywithLove/envdata --pattern "CNEMC-2026-11.tar.gz"
+tar -xzf CNEMC-2026-11.tar.gz   # 解压后为 Archive/CNEMC/...
 ```
 
-## 历史数据 Release
+## 历史归档
 
-归档数据按自然月发布为 [Releases](https://github.com/StorywithLove/envdata/releases)，tag 为 `data-YYYY-MM`（如 `data-2026-11`）。每月资产：
+按自然月发布，tag 为 `data-YYYY-MM`。每月资产：
 
 - `<SOURCE>-YYYY-MM.tar.gz`：该数据源当月的全部文件，包内路径保持 `Archive/<source>/...`，解压到仓库根目录即可与实时目录合并；
 - `manifest-YYYY-MM.json`：文件数、原始字节数与 tarball 的 SHA-256。
 
-数据边界：
+| 数据源 | 已归档范围 | 说明 |
+|---|---|---|
+| CNEMC | 2022-01 起 | 每月约 700 个文件 |
+| ZJEMC | 2026-04 起 | 2026-04-28 开始采集 |
+| PVPower | 2022-01 起 | 每月约 30 个日文件 |
 
-- **CNEMC**：2022-01 起按月归档。若个别月份或文件缺失，可参考 [HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC) 的采集脚本回补；原始数据来自 [CNEMC](https://air.cnemc.cn:18007/)。
-- **ZJEMC**：2026-04-28 起有数据，更早月份未采集。
-- **PVPower**：2022-01 起按月归档；该源同时提供接口和实时路径，需要时可回补历史，耗时较长。
-- **Himawari**：暂无归档数据。
+校验下载的包：
 
-## 项目背景
+```bash
+sha256sum CNEMC-2026-11.tar.gz   # 与 manifest-2026-11.json 中的 sha256 对比
+```
 
-**项目来源**  
-- 原始数据结构与实现思路参考自：  
-  👉 https://github.com/HeQinWill/CNEMC
+个别月份缺失时：CNEMC 可参考 [HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC) 的采集脚本回补；PVPower 可通过工作流的 `start_date` / `end_date` 参数回补，耗时较长。`Archive/` 只保留近期数据，完整历史以 Release 为准。
 
-在此基础上，本项目对 **调度方式与稳定性** 进行了增强。
+## 运行方式
 
-## 功能概述
+`.github/workflows/` 中的工作流：
 
-一个基于 **GitHub Actions Workflow** 的自动化更新流程，目前支持 / 规划支持：
+| 工作流 | 作用 |
+|---|---|
+| `CNEMC_Realtime_Update` | 抓取 CNEMC 小时数据并提交 |
+| `ZJEMC_Playwright_Update` | 抓取 ZJEMC 小时数据（Playwright，失败时 Selenium 兜底） |
+| `HZ_PVPower_Playwright_Update` | 抓取杭州光伏日数据，支持 `start_date` / `end_date` 补跑 |
+| `Reorganize PVPower Archive` | 把 PVPower 日文件整理到月份目录 |
+| `Migrate historical data to monthly releases` | 按月打包并发布 Release，`dry_run` 默认开启 |
 
-- 🌏 **CNEMC 实时环境监测数据更新**
-- 📦 **历史数据按自然月打包为 GitHub Release**（`data-YYYY-MM`）
-- 🛰️ **10 分钟级 Himawari 卫星短波辐射（SWR）数据**（规划中）
+不在仓库内使用 GitHub 原生 `cron`：它存在延迟和漏触发，改由外部定时器（OCI / 云函数）调用 `workflow_dispatch`。所需 Secrets：
 
-为避免 GitHub Actions 原生 `cron` 定时存在的触发不稳定问题，本项目采用 **外部定时触发 Workflow 的方式**，提升长期运行的可靠性。
+| Secret | 用途 |
+|---|---|
+| `GTOKEN` | 提交数据、触发 workflow |
+| `GLC_WEB_URL` / `GLC_USR` / `GLC_PWD` | PVPower 平台登录 |
+| `SITE_NAME_1` / `SITE_NAME_2` | PVPower 两座站点的列名 |
 
----
+## 仓库结构
 
-## 配置流程
+```
+.github/workflows/   采集、PVPower 整理、月度归档
+src/EMC/             CNEMC、ZJEMC 采集脚本
+src/Energy/          PVPower 采集与电价脚本
+scripts/             月度打包、覆盖盘点、包校验
+Archive/             近期原始数据（完整历史见 Releases）
+```
 
-### 1. 项目 Token 配置
+## 项目来源
 
-在 **项目仓库（repo）** 中依次进入：  
-Settings → Secrets and variables → Actions → Secrets → New repository secret  
-新增一个仓库级环境变量：
+- 原始数据结构与实现思路参考自：
+  👉 [https://github.com/HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC)
 
-- **Name**：`GTOKEN`
-- **Value**：`<your_personal_access_token>`
+在此基础上增强了调度稳定性（外部触发）、多源采集与按月归档。
 
----
+## 许可
 
-### 2. Personal Access Token（PAT）创建
-
-在 **个人 GitHub 账号** 中依次进入：
-Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic)
-创建 Token 时请注意：
-
-- **Token 类型**：`classic`
-- **Scopes 必须勾选**：
-  - `repo`
-  - `workflow`
-
-> ⚠️ 若未勾选 `workflow` 权限，将无法通过 API 触发 `workflow_dispatch`。
-
----
-
-
-### 3. 外部定时触发（推荐）
-
-GitHub Actions 自带的 `cron` 定时触发在实际运行中 **存在延迟或漏触发的问题**，因此本项目推荐使用：
-
-> **云函数 + GitHub REST API 远程触发 Workflow**
-
-#### 触发方式说明
-
-通过云函数定时调用 GitHub 官方提供的 **Workflow Dispatch 接口**：
-
-- 📘 官方文档：  
-  👉 [Create a workflow dispatch event](https://docs.github.com/en/rest/actions/workflows?apiVersion=2022-11-28#create-a-workflow-dispatch-event)
-
-该方式可显著提升定时任务的 **稳定性与可控性**。
-
----
-
-### 4. 云函数平台选择
-
-当前已验证可用的平台：
-
-- ☁️ [腾讯云函数 SCF](https://cloud.tencent.com/document/product/583/113039)
-
-理论上，任何支持 **HTTP 请求 + 定时触发** 的云函数平台均可采用类似方式部署。
-
----
-
-### 5. 云函数部署注意事项（重要）
-
-在云函数部署与调试过程中，请注意以下事项：
-
-- **将配置参数直接写为字符串常量**
-- **避免通过 `event` / `context` 等方式传递关键参数**
-
-这样可以有效规避因平台参数传递机制导致的：
-
-- 参数丢失  
-- 环境变量解析失败  
-- 非预期的运行异常  
-
-> ✅ 建议做法：在代码中直接硬编码  
-> `repo_owner`、`repo_name`、`workflow_name` 等关键参数。
-
----
-
-## 示例代码（云函数触发 Workflow）
-
-```python
-import requests
-import json
-
-def run():
-    payload = json.dumps({"ref": "main"})
-    headers = {
-        'Authorization': f'Bearer {github_pat}',
-        "Accept": "application/vnd.github.v3+json"
-    }
-    workflow_name='realtime.yml'
-    url = f'https://api.github.com/repos/{repo_owner}/{repo_name}/actions/workflows/{workflow_name}/dispatches'
-    response = requests.post(url, data=payload, headers=headers)
-    assert response.status_code == 204, f"Failed to trigger workflow: {response.text}"
+Apache-2.0，见 [LICENSE](LICENSE)。
