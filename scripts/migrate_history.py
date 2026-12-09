@@ -101,10 +101,12 @@ def build_release_notes(month: str, manifest: dict) -> str:
             f"| {source} | {info['files']} | {info['bytes'] / 1024 / 1024:.1f} MiB | "
             f"`{info['sha256'][:16]}…` |"
         )
+    source_line = ", ".join(
+        f"`{name}@{sha[:12]}`" for name, sha in manifest["source_commits"].items()
+    )
     lines += [
         "",
-        f"Source commits: `envdata-archive@{manifest['source_commits'].get('envdata-archive', 'n/a')[:12]}`, "
-        f"`envdata@{manifest['source_commits'].get('envdata', 'n/a')[:12]}`",
+        f"Source commits: {source_line}",
         "",
         "Assets are tar.gz files rooted at `Archive/<source>/`.",
     ]
