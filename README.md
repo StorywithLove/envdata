@@ -49,7 +49,7 @@ tar -xzf CNEMC-2026-11.tar.gz   # 解压后为 Archive/CNEMC/...
 sha256sum CNEMC-2026-11.tar.gz   # 与 manifest-2026-11.json 中的 sha256 对比
 ```
 
-个别月份缺失时：CNEMC 可参考 [HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC) 的采集脚本回补；PVPower 可通过工作流的 `start_date` / `end_date` 参数回补，耗时较长。`Archive/` 只保留近期数据，完整历史以 Release 为准。
+个别月份缺失时：CNEMC 可参考 [HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC) 的采集脚本回补；PVPower 可通过工作流的 `start_date` / `end_date` 参数回补，耗时较长。`Archive/` 默认只保留最近两个月（含当月），更早的数据以 Release 为准。
 
 ## 运行方式
 
@@ -61,7 +61,7 @@ sha256sum CNEMC-2026-11.tar.gz   # 与 manifest-2026-11.json 中的 sha256 对�
 | `ZJEMC_Playwright_Update` | 抓取 ZJEMC 小时数据（Playwright，失败时 Selenium 兜底） |
 | `HZ_PVPower_Playwright_Update` | 抓取杭州光伏日数据，支持 `start_date` / `end_date` 补跑 |
 | `Reorganize PVPower Archive` | 把 PVPower 日文件整理到月份目录 |
-| `Migrate historical data to monthly releases` | 按月打包并发布 Release，`dry_run` 默认开启 |
+| `Publish monthly releases` | 按月打包并发布 Release；`dry_run` 默认开启，可选发布后清理保留窗口外的旧月份 |
 
 不在仓库内使用 GitHub 原生 `cron`：它存在延迟和漏触发，改由外部定时器（OCI / 云函数）调用 `workflow_dispatch`。所需 Secrets：
 

@@ -55,17 +55,17 @@ def iter_months(start: str, end: str):
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--archive-dir", required=True)
+    parser.add_argument("--archive-dir", default="", help="Optional legacy archive checkout")
     parser.add_argument("--sync-dir", required=True)
     parser.add_argument("--out", default="inventory.csv")
     args = parser.parse_args()
 
-    archive_root = Path(args.archive_dir)
+    archive_root = Path(args.archive_dir) if args.archive_dir else None
     sync_root = Path(args.sync_dir)
     rows: list[list[object]] = []
 
     for source in SOURCES:
-        archive = scan_source(archive_root, source)
+        archive = scan_source(archive_root, source) if archive_root else {}
         sync = scan_source(sync_root, source)
         months = sorted(set(archive) | set(sync))
         if not months:
