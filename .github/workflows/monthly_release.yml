@@ -1,0 +1,78 @@
+name: Publish monthly data release
+
+on:
+  workflow_dispatch:
+    inputs:
+      month:
+        description: "Archive month in YYYY-MM (default: previous month, Asia/Shanghai)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-monthly-release
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Resolve month
+        id: month
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -n "${{ inputs.month }}" ]; then
+            MONTH="${{ inputs.month }}"
+          else
+            MONTH=$(TZ=Asia/Shanghai date -d "last month" +%Y-%m)
+          fi
+          if ! [[ "$MONTH" =~ ^[0-9]{4}-[0-9]{2}$ ]]; then
+            echo "Invalid month: $MONTH (expected YYYY-MM)" >&2
+            exit 1
+          fi
+          echo "month=$MONTH" >> "$GITHUB_OUTPUT"
+
+      - name: Package archive by source
+        shell: bash
+        run: |
+          set -euo pipefail
+          MONTH="${{ steps.month.outputs.month }}"
+          mkdir -p dist
+          found=0
+          for src in CNEMC ZJEMC PVPower Himawari; do
+            [ -d "Archive/$src" ] || continue
+            find "Archive/$src" -maxdepth 3 -path "*${MONTH}*" -print0 > "dist/${src}.files"
+            if [ -s "dist/${src}.files" ]; then
+              tar --null -czf "dist/${src}-${MONTH}.tar.gz" -T "dist/${src}.files"
+              found=$((found + 1))
+            fi
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "No files found for $MONTH" >&2
+            exit 1
+          fi
+          ls -lh dist
+
+      - name: Create release and upload assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          MONTH="${{ steps.month.outputs.month }}"
+          TAG="data-${MONTH}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/*.tar.gz --clobber
+          else
+            gh release create "$TAG" dist/*.tar.gz \
+              --title "Data archive ${MONTH}" \
+              --notes "Monthly archive for ${MONTH}. Sources: CNEMC, ZJEMC, PVPower, Himawari (where present)."
+          fi
