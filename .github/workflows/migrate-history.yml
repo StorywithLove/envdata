@@ -35,7 +35,7 @@ on:
         description: "Retention window in months, current month included"
         required: false
         type: string
-        default: "2"
+        default: "12"
 
 permissions:
   contents: write

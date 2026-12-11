@@ -1,0 +1,79 @@
+name: Backfill CNEMC history
+
+on:
+  workflow_dispatch:
+    inputs:
+      start:
+        description: "Start date, YYYY-MM-DD (inclusive)"
+        required: true
+        type: string
+      end:
+        description: "End date, YYYY-MM-DD (inclusive)"
+        required: true
+        type: string
+      hours:
+        description: "Comma separated hours (0-23); empty = all 24"
+        required: false
+        type: string
+      force:
+        description: "Overwrite files that already exist"
+        required: false
+        type: boolean
+        default: false
+      dry_run:
+        description: "Fetch and report only; do not write or commit"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: backfill-cnemc
+  cancel-in-progress: false
+
+jobs:
+  backfill:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: pip install requests pandas numpy
+
+      - name: Run backfill
+        env:
+          START: ${{ inputs.start }}
+          END: ${{ inputs.end }}
+          HOURS: ${{ inputs.hours }}
+        run: |
+          args=(--start "$START" --end "$END" --sleep 0.3)
+          if [ -n "$HOURS" ]; then args+=(--hours "$HOURS"); fi
+          if [ "${{ inputs.force }}" = "true" ]; then args+=(--force); fi
+          if [ "${{ inputs.dry_run }}" = "true" ]; then args+=(--dry-run); fi
+          python scripts/backfill_cnemc.py "${args[@]}"
+
+      - name: Commit and push
+        if: inputs.dry_run == false
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add Archive/CNEMC
+          if git diff --cached --quiet; then
+            echo "No changes to commit."
+            exit 0
+          fi
+          git commit -m "Backfill CNEMC ${{ inputs.start }}..${{ inputs.end }}"
+          git pull --rebase origin main
+          git push origin HEAD:main

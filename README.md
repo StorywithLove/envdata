@@ -50,7 +50,7 @@ tar -xzf CNEMC-2026-11.tar.gz   # 解压后为 Archive/CNEMC/...
 sha256sum CNEMC-2026-11.tar.gz   # 与 manifest-2026-11.json 中的 sha256 对比
 ```
 
-个别月份缺失时：CNEMC 可参考 [HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC) 的采集脚本回补；PVPower 可通过工作流的 `start_date` / `end_date` 参数回补，耗时较长。每次月度发布后，`Archive/` 只保留最近两个月（含当月），更早的数据以 Release 为准。
+个别月份缺失时：CNEMC 可用 `Backfill CNEMC history` 工作流按小时回补（`start` / `end` / `hours`，`dry_run` 默认开启），或参考 [HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC) 的采集脚本；PVPower 可通过工作流的 `start_date` / `end_date` 参数回补，耗时较长。每次月度发布后，`Archive/` 保留最近**十二个月**（含当月，滚动窗口，不按自然年重置），更早的数据以 Release 为准。
 
 ## 运行方式
 

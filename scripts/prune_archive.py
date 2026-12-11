@@ -33,7 +33,7 @@ def keep_months(today: date, count: int) -> set[str]:
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", default=".")
-    parser.add_argument("--keep-months", type=int, default=2)
+    parser.add_argument("--keep-months", type=int, default=12)
     parser.add_argument("--today", default="", help="YYYY-MM-DD; for dry-run tests")
     parser.add_argument("--apply", action="store_true")
     args = parser.parse_args()
