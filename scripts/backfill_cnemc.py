@@ -22,7 +22,7 @@ import argparse
 import json
 import sys
 import time
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import numpy as np
@@ -107,7 +107,10 @@ def main() -> int:
     root = Path(args.root).resolve()
     days = parse_dates(args)
 
-    written = skipped = empty = failed = 0
+    # CNEMC timestamps are Beijing time; never ask for an hour that has not happened yet.
+    now_cn = datetime.now(timezone(timedelta(hours=8))).replace(tzinfo=None, minute=0, second=0, microsecond=0)
+
+    written = skipped = future = empty = failed = 0
     rows_total = 0
     failures: list[str] = []
 
@@ -121,6 +124,9 @@ def main() -> int:
                 continue
 
             anchor = datetime(day.year, day.month, day.day, hour)
+            if anchor > now_cn:
+                future += 1
+                continue
             df = pd.DataFrame()
             for attempt in range(args.retries + 1):
                 try:
@@ -164,6 +170,7 @@ def main() -> int:
     print(f"hours processed : {len(days) * len(hours)}")
     print(f"written         : {written}")
     print(f"skipped existing: {skipped}")
+    print(f"future hours    : {future}")
     print(f"empty/mismatch  : {empty}")
     print(f"failed          : {failed}")
     print(f"rows written    : {rows_total}")
