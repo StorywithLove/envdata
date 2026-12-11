@@ -38,8 +38,18 @@ jobs:
       run: |
         pip install requests numpy pandas
     - name: Run Python
+      continue-on-error: true
       run: |
         python src/EMC/cnemc_api.py
+
+    - name: Backfill missing hours (last 24h)
+      continue-on-error: true
+      run: |
+        export TZ=Asia/Shanghai
+        python scripts/backfill_cnemc.py \
+          --start "$(date -d 'yesterday' +%F)" \
+          --end "$(date +%F)" \
+          --sleep 0.2
 
     - name: Commit changes if any
       run: |

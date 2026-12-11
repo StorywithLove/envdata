@@ -50,7 +50,9 @@ tar -xzf CNEMC-2026-11.tar.gz   # 解压后为 Archive/CNEMC/...
 sha256sum CNEMC-2026-11.tar.gz   # 与 manifest-2026-11.json 中的 sha256 对比
 ```
 
-个别月份缺失时：CNEMC 可用 `Backfill CNEMC history` 工作流按小时回补（`start` / `end` / `hours`，`dry_run` 默认开启），或参考 [HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC) 的采集脚本；PVPower 可通过工作流的 `start_date` / `end_date` 参数回补，耗时较长。每次月度发布后，`Archive/` 保留最近**十二个月**（含当月，滚动窗口，不按自然年重置），更早的数据以 Release 为准。
+CNEMC 的历史接口只保留最近 24 小时，所以 `CNEMC_Realtime_Update` 每次运行会在实时抓取之后自动回补最近 24 小时的缺口；更早的缺口用 `Backfill CNEMC history` 工作流按小时补（`start` / `end` / `hours`，`dry_run` 默认开启），或参考 [HeQinWill/CNEMC](https://github.com/HeQinWill/CNEMC) 的镜像。PVPower 可通过工作流的 `start_date` / `end_date` 参数回补，耗时较长。
+
+**已知缺口**：CNEMC `2026-10-10` ~ `2026-10-28` 共 19 天（官方接口已过保留期，第三方镜像同样缺失）、`2026-11-01` 全天，无法回补。`2026-10-06`、`2026-10-09`、`2026-11-02`、`2026-11-03` 及 11 月若干单小时缺口已从镜像补齐。每次月度发布后，`Archive/` 保留最近**十二个月**（含当月，滚动窗口，不按自然年重置），更早的数据以 Release 为准。
 
 ## 运行方式
 
