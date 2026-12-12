@@ -214,6 +214,13 @@ def capture_add_chart_request(glc_host, username, password, headless=True):
                     raise
 
         logging.info("captured addChart request: %s", request.url)
+        try:
+            export_buttons = page.locator("div.date-select div.station-export button")
+            labels = [export_buttons.nth(i).inner_text().strip() for i in range(export_buttons.count())]
+            logging.info("export buttons: %s", labels)
+        except Exception as exc:  # noqa: BLE001 - diagnostics only
+            logging.info("export buttons unavailable: %s", exc)
+        logging.info("addChart payload keys: %s", sorted(json.loads(request.post_data or "{}").keys()))
         headers = {
             key: value
             for key, value in request.headers.items()
