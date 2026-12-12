@@ -56,6 +56,11 @@ def metrics(df):
     return {"count": int(valid.sum()), "first": first, "last": last, "gap_bins": longest}
 
 
+def minute_of_day(ts):
+    """Clock position of a timestamp, so days can be compared with each other."""
+    return ts.hour * 60 + ts.minute
+
+
 def broken_reason(m, med_first, med_last, tol_min=30, gap_bins=2):
     """Return why a day needs a refetch, or None when it looks healthy."""
     if m is None:
@@ -64,9 +69,9 @@ def broken_reason(m, med_first, med_last, tol_min=30, gap_bins=2):
         return "no values"
     if m["gap_bins"] >= gap_bins:
         return f"interior gap {m['gap_bins'] * 15}min"
-    if med_first is not None and m["first"] - med_first > pd.Timedelta(minutes=tol_min):
+    if med_first is not None and minute_of_day(m["first"]) - med_first > tol_min:
         return "starts late"
-    if med_last is not None and med_last - m["last"] > pd.Timedelta(minutes=tol_min):
+    if med_last is not None and med_last - minute_of_day(m["last"]) > tol_min:
         return "ends early"
     return None
 
@@ -105,9 +110,15 @@ def main() -> int:
     current = {day: metrics(load_day(path)) for day, path in paths.items()}
 
     usable = [m for m in current.values() if m and m["count"] > 0]
-    med_first = pd.Series([m["first"] for m in usable]).median() if usable else None
-    med_last = pd.Series([m["last"] for m in usable]).median() if usable else None
-    logging.info("median daylight span: %s -> %s", med_first, med_last)
+    med_first = pd.Series([minute_of_day(m["first"]) for m in usable]).median() if usable else None
+    med_last = pd.Series([minute_of_day(m["last"]) for m in usable]).median() if usable else None
+    if med_first is None:
+        logging.info("median daylight span: no usable days")
+    else:
+        logging.info(
+            "median daylight span: %02d:%02d -> %02d:%02d",
+            *(divmod(int(med_first), 60) + divmod(int(med_last), 60)),
+        )
 
     flagged = []
     for day in days:
