@@ -101,6 +101,9 @@ def extract_day_chart_content(content):
 def normalize_station_day_table(table, cur_date, site_name):
     """
     Convert one station table from PV(W) to MW and normalize it to 96 points.
+
+    The GLC export only contains daylight samples, so points the server does not
+    return stay empty; zero-filling is left to downstream consumers.
     """
     day_index = pd.date_range(f"{cur_date} 00:00", periods=96, freq="15min")
     station_df = table.copy()
@@ -108,7 +111,7 @@ def normalize_station_day_table(table, cur_date, site_name):
     station_df["PV(W)"] = pd.to_numeric(station_df["PV(W)"], errors="coerce")
     station_df = station_df.dropna(subset=["time", "PV(W)"]).set_index("time").sort_index()
     station_df = station_df[["PV(W)"]].resample("15min").first().interpolate(method="time")
-    station_df = station_df.reindex(day_index).fillna(0)
+    station_df = station_df.reindex(day_index)
     station_series = (station_df["PV(W)"].astype(float) / 1000000).round(5)
 
     now = pd.Timestamp.now(tz=LOCAL_TZ).tz_localize(None)

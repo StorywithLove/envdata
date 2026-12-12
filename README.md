@@ -10,7 +10,9 @@
 | ZJEMC | 浙江省控站点 AQI 及分项污染物 | 小时 | `Archive/ZJEMC/YYYY-MM-DD/YYYY-MM-DDTHH.csv` |
 | PVPower | 杭州两座分布式光伏站点出力 | 日 | `Archive/PVPower/YYYY-MM/HZ_YYYY-MM-DD.csv` |
 
-CNEMC / ZJEMC 每个小时一个 CSV，文件名即数据时刻；PVPower 每天一个 CSV，文件内按小时列出两座站点的出力。
+CNEMC / ZJEMC 每个小时一个 CSV，文件名即数据时刻；PVPower 每天一个 CSV，文件内为两座站点 15 分钟粒度的出力。
+
+存档只记录服务端返回的数据：CNEMC / ZJEMC 直接落原始响应；PVPower 的导出接口只提供白昼时段（约 06:00–18:30）的采样点，夜间没有服务端数据，对应时刻在文件中为空值，**存档阶段不补零、不插值到夜间**，补零与填充交由下游处理。
 
 ## 快速使用
 
@@ -63,10 +65,11 @@ CNEMC 的历史接口只保留最近 24 小时，所以 `CNEMC_Realtime_Update` 
 | `CNEMC_Realtime_Update` | 抓取 CNEMC 小时数据并提交 |
 | `ZJEMC_Playwright_Update` | 抓取 ZJEMC 小时数据（Playwright，失败时 Selenium 兜底） |
 | `HZ_PVPower_Playwright_Update` | 抓取杭州光伏日数据，支持 `start_date` / `end_date` 补跑 |
+| `Audit PVPower daylight gaps` | 扫描最近 30 天，整日缺失、白昼内部断档 ≥30 分钟或起止异常的日子用历史接口重取；`dry_run` 默认开启 |
 | `Reorganize PVPower Archive` | 把 PVPower 日文件整理到月份目录 |
 | `Publish monthly releases` | 按月打包并发布 Release；`dry_run` 默认开启，可选发布后清理保留窗口外的旧月份 |
 
-不在仓库内使用 GitHub 原生 `cron`：它存在延迟和漏触发，改由外部定时器（OCI / 云函数）调用 `workflow_dispatch`。所需 Secrets：
+不在仓库内使用 GitHub 原生 `cron`：它存在延迟和漏触发，改由外部定时器（OCI / 云函数）调用 `workflow_dispatch`。PVPower 每小时 :35 触发，但北京时间 00:00–07:00 平台处于夜间维护窗口，外部定时器不派发任务；白昼数据在傍晚最后一次运行后即定稿，另有周度审计兜底。所需 Secrets：
 
 | Secret | 用途 |
 |---|---|

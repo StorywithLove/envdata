@@ -1,0 +1,73 @@
+name: Audit PVPower daylight gaps
+
+on:
+  workflow_dispatch:
+    inputs:
+      days:
+        description: "How many completed days to scan"
+        required: false
+        default: "30"
+        type: string
+      dry_run:
+        description: "Fetch and report only, write nothing"
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Shanghai
+      GLC_WEB_URL: ${{ secrets.GLC_WEB_URL }}
+      SITE_NAME_1: ${{ secrets.SITE_NAME_1 }}
+      SITE_NAME_2: ${{ secrets.SITE_NAME_2 }}
+      GLC_USR: ${{ secrets.GLC_USR }}
+      GLC_PWD: ${{ secrets.GLC_PWD }}
+
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Cache Python & Playwright
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.cache/ms-playwright
+          key: ${{ runner.os }}-pvpower-playwright-pip-${{ github.sha }}
+          restore-keys: |
+            ${{ runner.os }}-pvpower-playwright-pip-
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install playwright pandas requests xlrd
+          playwright install chromium
+
+      - name: Audit and refetch
+        shell: bash
+        run: |
+          extra=()
+          if [ "${{ inputs.dry_run }}" = "true" ]; then extra+=(--dry-run); fi
+          python scripts/audit_pvpower.py --days "${{ inputs.days || '30' }}" "${extra[@]}"
+
+      - name: Commit changes if any
+        run: |
+          git config --global user.email "BOT@github.com"
+          git config --global user.name "githubBOT"
+          git add Archive/PVPower/
+          git diff --cached --quiet || git commit -m "refetch PVPower days with daylight gaps"
+
+      - name: Push changes
+        uses: ad-m/github-push-action@master
+        with:
+          github_token: ${{ secrets.GTOKEN }}
