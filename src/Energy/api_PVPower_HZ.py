@@ -1,4 +1,5 @@
 import argparse
+import base64
 import json
 import logging
 import os
@@ -220,7 +221,16 @@ def capture_add_chart_request(glc_host, username, password, headless=True):
             logging.info("export buttons: %s", labels)
         except Exception as exc:  # noqa: BLE001 - diagnostics only
             logging.info("export buttons unavailable: %s", exc)
-        logging.info("addChart payload keys: %s", sorted(json.loads(request.post_data or "{}").keys()))
+        payload_preview = json.loads(request.post_data or "{}")
+        logging.info(
+            "addChart payload: %s",
+            {key: ("<%d chars>" % len(str(value)) if key == "base64Info" else value) for key, value in payload_preview.items()},
+        )
+        try:
+            decoded = base64.b64decode(payload_preview["base64Info"]).decode("utf-8", errors="replace")
+            logging.info("base64Info decoded (first 800): %s", decoded[:800])
+        except Exception as exc:  # noqa: BLE001 - diagnostics only
+            logging.info("base64Info decode failed: %s", exc)
         headers = {
             key: value
             for key, value in request.headers.items()
@@ -357,7 +367,8 @@ def main():
     logging.info("dates: %s", ", ".join(date_list))
     request_template = capture_add_chart_request(glc_web_url, username, password, headless=not args.headed)
     if args.inspect:
-        inspect_day(request_template, date_list[0])
+        for cur_date in date_list:
+            inspect_day(request_template, cur_date)
         return
     for cur_date in date_list:
         save_day_power(request_template, cur_date)
