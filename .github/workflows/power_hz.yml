@@ -11,6 +11,11 @@ on:
         description: "End date, YYYY-MM-DD. Leave empty to run only start_date/today."
         required: false
         type: string
+      inspect:
+        description: "Only print the raw export rows for start_date, do not write files"
+        required: false
+        type: boolean
+        default: false
   # schedule:
   #   - cron: "10 23 * * *"
 
@@ -63,12 +68,14 @@ jobs:
       - name: Run crawler
         shell: bash
         run: |
+          extra=()
+          if [ "${{ inputs.inspect }}" = "true" ]; then extra+=(--inspect); fi
           if [[ -n "$START_DATE" && -n "$END_DATE" ]]; then
-            python src/Energy/api_PVPower_HZ.py "$START_DATE" "$END_DATE"
+            python src/Energy/api_PVPower_HZ.py "$START_DATE" "$END_DATE" "${extra[@]}"
           elif [[ -n "$START_DATE" ]]; then
-            python src/Energy/api_PVPower_HZ.py "$START_DATE"
+            python src/Energy/api_PVPower_HZ.py "$START_DATE" "${extra[@]}"
           else
-            python src/Energy/api_PVPower_HZ.py
+            python src/Energy/api_PVPower_HZ.py "${extra[@]}"
           fi
 
       # 6. 提交变更

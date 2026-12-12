@@ -230,6 +230,52 @@ def capture_add_chart_request(glc_host, username, password, headless=True):
         return result
 
 
+def inspect_day(request_template, cur_date):
+    """
+    Print what the platform actually returns for one date, without normalizing.
+
+    Used to tell server-provided zeros apart from points the export omits.
+    """
+    for station in STATIONS:
+        payload = deepcopy(request_template["json"])
+        payload["beginTime"] = cur_date
+        payload["stationName"] = station["station_name"]
+        payload["stationId"] = station["station_id"]
+
+        response = requests.request(
+            method=request_template["method"],
+            url=request_template["url"],
+            headers=request_template["headers"],
+            json=payload,
+            timeout=60,
+        )
+        response.raise_for_status()
+
+        if response.content.lstrip().startswith(b"{"):
+            raise ValueError(f"Expected Excel bytes, got JSON: {response.content[:200]!r}")
+        raw_df = pd.read_excel(BytesIO(response.content), index_col=None, header=None, engine="xlrd", dtype=str).fillna("")
+        header_rows = raw_df.index[raw_df.eq("PV(W)").any(axis=1)].tolist()
+        header_row = header_rows[0]
+        table = raw_df.iloc[header_row + 1:].copy()
+        table.columns = raw_df.iloc[header_row].tolist()
+        table = table.replace("", pd.NA).dropna(how="all").reset_index(drop=True)
+        times = table["时间"].astype(str).tolist() if "时间" in table.columns else []
+        pv = pd.to_numeric(table.get("PV(W)"), errors="coerce")
+
+        print(f"[inspect] station={station['column']} date={info_date(raw_df)}")
+        print(f"[inspect]   raw_shape={raw_df.shape} header_row={header_row} table_rows={len(table)}")
+        print(f"[inspect]   first_times={times[:3]} last_times={times[-3:]}")
+        print(f"[inspect]   pv_empty={int(pv.isna().sum())} pv_zero={int((pv == 0).sum())} pv_rows={len(pv)}")
+
+
+def info_date(raw_df):
+    """
+    Pull the date out of the export title row, for logging.
+    """
+    match = re.search(r"\d{4}-\d{2}-\d{2}", str(raw_df.iat[0, 0]))
+    return match.group(0) if match else "?"
+
+
 def download_day(request_template, cur_date):
     """
     Download both station tables for one date and return the merged DataFrame.
@@ -284,6 +330,7 @@ def parse_args():
     parser.add_argument("start_date", nargs="?", help="start date, YYYY-MM-DD; omitted means today")
     parser.add_argument("end_date", nargs="?", help="end date, YYYY-MM-DD; inclusive")
     parser.add_argument("--headed", action="store_true", help="run browser in headed mode for visible local debugging")
+    parser.add_argument("--inspect", action="store_true", help="print raw export rows for the first date, then exit")
     return parser.parse_args()
 
 
@@ -302,6 +349,9 @@ def main():
     date_list = build_date_list(args.start_date, args.end_date)
     logging.info("dates: %s", ", ".join(date_list))
     request_template = capture_add_chart_request(glc_web_url, username, password, headless=not args.headed)
+    if args.inspect:
+        inspect_day(request_template, date_list[0])
+        return
     for cur_date in date_list:
         save_day_power(request_template, cur_date)
 
