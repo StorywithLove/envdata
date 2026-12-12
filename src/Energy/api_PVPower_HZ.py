@@ -1,5 +1,4 @@
 import argparse
-import base64
 import json
 import logging
 import os
@@ -218,22 +217,6 @@ def capture_add_chart_request(glc_host, username, password, headless=True):
                     raise
 
         logging.info("captured addChart request: %s", request.url)
-        try:
-            export_buttons = page.locator("div.date-select div.station-export button")
-            labels = [export_buttons.nth(i).inner_text().strip() for i in range(export_buttons.count())]
-            logging.info("export buttons: %s", labels)
-        except Exception as exc:  # noqa: BLE001 - diagnostics only
-            logging.info("export buttons unavailable: %s", exc)
-        payload_preview = json.loads(request.post_data or "{}")
-        logging.info(
-            "addChart payload: %s",
-            {key: ("<%d chars>" % len(str(value)) if key == "base64Info" else value) for key, value in payload_preview.items()},
-        )
-        try:
-            decoded = base64.b64decode(payload_preview["base64Info"]).decode("utf-8", errors="replace")
-            logging.info("base64Info decoded (first 800): %s", decoded[:800])
-        except Exception as exc:  # noqa: BLE001 - diagnostics only
-            logging.info("base64Info decode failed: %s", exc)
         headers = {
             key: value
             for key, value in request.headers.items()
